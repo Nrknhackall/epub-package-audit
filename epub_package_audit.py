@@ -60,7 +60,7 @@ def audit(source) -> list[str]:
             if container is None:
                 return issues
             rootfiles = [node for node in container.iter() if _local(node.tag) == "rootfile"]
-            opf_path = next((node.attrib.get("full-path", "") for node in rootfiles if node.attrib.get("full-path")), "")
+            opf_path = next((unquote(node.attrib.get("full-path", "")) for node in rootfiles if node.attrib.get("full-path")), "")
             if not opf_path:
                 issues.append("META-INF/container.xml: no rootfile full-path declared")
                 return issues

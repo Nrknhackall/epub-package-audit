@@ -25,6 +25,17 @@ class EpubAuditTests(unittest.TestCase):
     def test_valid_package(self):
         self.assertEqual(audit(make_epub()), [])
 
+    def test_percent_encoded_rootfile_path(self):
+        container = CONTAINER.replace(b"OPS/book.opf", b"OPS/book%20draft.opf")
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w") as archive:
+            archive.writestr("mimetype", b"application/epub+zip", compress_type=zipfile.ZIP_STORED)
+            archive.writestr("META-INF/container.xml", container)
+            archive.writestr("OPS/book draft.opf", OPF)
+            archive.writestr("OPS/chapter.xhtml", b"<html/>")
+        output.seek(0)
+        self.assertEqual(audit(output), [])
+
     def test_missing_metadata(self):
         result = audit(make_epub(OPF.replace(b"<dc:title>Book</dc:title>", b"")))
         self.assertTrue(any("metadata title" in issue for issue in result))
