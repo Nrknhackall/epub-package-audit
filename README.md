@@ -1,6 +1,6 @@
 # EPUB Package Audit
 
-Audit an EPUB ZIP without extracting it. Checks the first, uncompressed `mimetype` entry, `META-INF/container.xml`, OPF title/identifier/language, manifest IDs/resources, and spine references. It reads XML and archive metadata locally and does not follow external URLs.
+Audit an EPUB ZIP without extracting it. Checks every package document listed in `META-INF/container.xml`, the first, uncompressed `mimetype` entry, `META-INF/container.xml`, OPF title/identifier/language, manifest IDs/resources, and spine references. It reads XML and archive metadata locally and does not follow external URLs.
 
 ```powershell
 python epub_package_audit.py book.epub
