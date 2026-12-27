@@ -36,6 +36,23 @@ class EpubAuditTests(unittest.TestCase):
         output.seek(0)
         self.assertEqual(audit(output), [])
 
+    def test_all_rootfiles_are_audited(self):
+        container = CONTAINER.replace(
+            b"</rootfiles>",
+            b'<rootfile full-path="OPS/alternate.opf" media-type="application/oebps-package+xml"/></rootfiles>',
+        )
+        alternate_opf = OPF.replace(b'href="chapter.xhtml"', b'href="missing.xhtml"')
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w") as archive:
+            archive.writestr("mimetype", b"application/epub+zip", compress_type=zipfile.ZIP_STORED)
+            archive.writestr("META-INF/container.xml", container)
+            archive.writestr("OPS/book.opf", OPF)
+            archive.writestr("OPS/alternate.opf", alternate_opf)
+            archive.writestr("OPS/chapter.xhtml", b"<html/>")
+        output.seek(0)
+        result = audit(output)
+        self.assertTrue(any("OPS/alternate.opf: missing manifest resource 'OPS/missing.xhtml'" in issue for issue in result))
+
     def test_missing_metadata(self):
         result = audit(make_epub(OPF.replace(b"<dc:title>Book</dc:title>", b"")))
         self.assertTrue(any("metadata title" in issue for issue in result))
