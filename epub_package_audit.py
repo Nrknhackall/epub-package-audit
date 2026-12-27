@@ -11,6 +11,7 @@ from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree as ET
 
 MAX_XML_BYTES = 4 * 1024 * 1024
+DC_NS = "http://purl.org/dc/elements/1.1/"
 
 
 def _local(tag: str) -> str:
@@ -19,6 +20,10 @@ def _local(tag: str) -> str:
 
 def _first(element: ET.Element, name: str) -> ET.Element | None:
     return next((node for node in element.iter() if _local(node.tag) == name), None)
+
+
+def _first_dc(element: ET.Element, name: str) -> ET.Element | None:
+    return next((node for node in element.iter() if node.tag == f"{{{DC_NS}}}{name}"), None)
 
 
 def _read_xml(archive: zipfile.ZipFile, name: str, issues: list[str]) -> ET.Element | None:
@@ -74,9 +79,18 @@ def audit(source) -> list[str]:
                     issues.append(f"{opf_path}: missing metadata element")
                 else:
                     for required in ("title", "identifier", "language"):
-                        node = _first(metadata, required)
+                        node = _first_dc(metadata, required)
                         if node is None or not (node.text or "").strip():
                             issues.append(f"{opf_path}: missing non-empty metadata {required}")
+                unique_identifier = package.attrib.get("unique-identifier", "")
+                if not unique_identifier:
+                    issues.append(f"{opf_path}: missing package unique-identifier")
+                elif metadata is None or not any(
+                    node.attrib.get("id") == unique_identifier and (node.text or "").strip()
+                    for node in metadata.iter()
+                    if node.tag == f"{{{DC_NS}}}identifier"
+                ):
+                    issues.append(f"{opf_path}: package unique-identifier does not reference a non-empty dc:identifier")
                 manifest_nodes = [node for node in package.iter() if _local(node.tag) == "item"]
                 manifest: dict[str, ET.Element] = {}
                 base = posixpath.dirname(opf_path)

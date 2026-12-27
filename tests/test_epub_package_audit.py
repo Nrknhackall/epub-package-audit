@@ -6,7 +6,7 @@ from epub_package_audit import audit
 
 
 CONTAINER = b'''<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OPS/book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'''
-OPF = b'''<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Book</dc:title><dc:identifier>id-1</dc:identifier><dc:language>en</dc:language></metadata><manifest><item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="chapter"/></spine></package>'''
+OPF = b'''<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="pub-id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Book</dc:title><dc:identifier id="pub-id">id-1</dc:identifier><dc:language>en</dc:language></metadata><manifest><item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="chapter"/></spine></package>'''
 
 
 def make_epub(opf=OPF, include_chapter=True, compress_mimetype=False):
@@ -56,6 +56,21 @@ class EpubAuditTests(unittest.TestCase):
     def test_missing_metadata(self):
         result = audit(make_epub(OPF.replace(b"<dc:title>Book</dc:title>", b"")))
         self.assertTrue(any("metadata title" in issue for issue in result))
+
+    def test_package_unique_identifier_must_reference_a_nonempty_dc_identifier(self):
+        missing_attribute = OPF.replace(b' unique-identifier="pub-id"', b"")
+        self.assertTrue(any("missing package unique-identifier" in issue for issue in audit(make_epub(missing_attribute))))
+
+        missing_reference = OPF.replace(b'unique-identifier="pub-id"', b'unique-identifier="missing"')
+        self.assertTrue(any("does not reference a non-empty dc:identifier" in issue for issue in audit(make_epub(missing_reference))))
+
+        missing_id = OPF.replace(b' id="pub-id"', b"")
+        self.assertTrue(any("does not reference a non-empty dc:identifier" in issue for issue in audit(make_epub(missing_id))))
+
+    def test_required_dc_metadata_uses_dublin_core_namespace(self):
+        wrong_namespace = OPF.replace(b"xmlns:dc=\"http://purl.org/dc/elements/1.1/\"", b"xmlns:dc=\"urn:example:metadata\"")
+        result = audit(make_epub(wrong_namespace))
+        self.assertTrue(any("metadata identifier" in issue for issue in result))
 
     def test_missing_resource(self):
         result = audit(make_epub(include_chapter=False))
